@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build (release, warnings are failures)
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tee build.log
+          if grep -q "warning:" build.log; then
+            echo "::error::build produced warnings"
+            grep "warning:" build.log
+            exit 1
+          fi
+
+      - name: Assemble the app bundle
+        run: ./bundle.sh
+
+      - name: Check the bundle is well formed
+        run: |
+          test -x dist/BeadsApp.app/Contents/MacOS/BeadsApp
+          test -f dist/BeadsApp.app/Contents/Info.plist
+          test -f dist/BeadsApp.app/Contents/Resources/AppIcon.icns
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" dist/BeadsApp.app/Contents/Info.plist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BeadsApp-app
+          path: dist/BeadsApp.app
