@@ -41,6 +41,9 @@ exactly where it is and keeps working with every other beads tool.
 - **Link and unlink dependencies** — blocks, parent/child, related, tracks, discovered-from.
 - **Visual dependency graph** with pan, zoom and click-to-select, scoped to the neighbourhood of
   the selected issue, everything linked, or your current filter.
+- **Custom statuses** — create, recategorise and remove your own statuses from the app.
+  They are written to bd's own `status.custom`, so every beads tool sees them, not just
+  this app.
 - **Multiple workspaces** — point it at any directory containing `.beads`, switch with ⌘O.
 
 <img src="docs/screenshot-graph.png" alt="Dependency graph view">
@@ -128,12 +131,29 @@ Measured on a real 741-issue workspace:
 
 Every `bd` call passes `-C <workspace>`, so the app never depends on its own working directory.
 
-### A quirk worth knowing
+### Custom statuses
 
-`bd list` reports `priority` as a number while `bd show` reports it as a string, and most fields
-are absent on some issues. A survey of 741 real issues found `description` on 727, `assignee` on
+beads supports statuses beyond the built-in five via `bd config set status.custom`, which
+takes one comma-separated value of `name:category` pairs — categories being `active`, `wip`,
+`done` and `frozen`. Adding one is therefore a read-modify-write of the whole list, which the
+**Manage Statuses** sheet (toolbar → folder menu) does for you.
+
+The status list is read from `bd statuses`, not inferred from the issues that happen to be
+loaded, so a status appears in the sidebar and the pickers the moment it is created, before
+anything has been moved into it. A status that issues still use but bd no longer defines stays
+visible too, so removing one never hides the issues left behind in it.
+
+### Two quirks worth knowing
+
+**Shapes differ between commands.** `bd list` reports `priority` as a number while `bd show`
+reports it as a string, and most fields are absent on some issues. A survey of 741 real issues found `description` on 727, `assignee` on
 465, `notes` on 205, `labels` on 5. The decoder tolerates both shapes and treats everything
 beyond id, title, status, priority and type as optional.
+
+**`config unset status.custom` does not clear custom statuses.** It reports success, and
+`bd config get` then says the key is not set, but `bd statuses` keeps returning the removed
+status. Writing an empty value with `bd config set status.custom ""` clears both. The app
+takes the second route when you remove the last custom status.
 
 ## Self-test
 

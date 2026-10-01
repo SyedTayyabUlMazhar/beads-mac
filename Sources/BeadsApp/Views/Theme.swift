@@ -20,8 +20,16 @@ enum Theme {
         case "deferred": .teal
         case "pinned": .yellow
         case "hooked": .pink
-        default: .gray
+        default: generated(for: status)
         }
+    }
+
+    /* Custom statuses have no fixed colour, so derive a stable one from the name rather
+       than painting every one of them grey. */
+    private static func generated(for status: String) -> Color {
+        var hash: UInt64 = 5381
+        for byte in status.utf8 { hash = (hash &* 33) &+ UInt64(byte) }
+        return Color(hue: Double(hash % 360) / 360, saturation: 0.55, brightness: 0.85)
     }
 
     static func statusLabel(_ status: String) -> String {

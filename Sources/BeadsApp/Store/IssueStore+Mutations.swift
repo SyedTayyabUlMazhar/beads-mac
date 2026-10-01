@@ -179,6 +179,38 @@ extension IssueStore {
         await perform(["delete", id, "--force"])
     }
 
+    // MARK: - Custom statuses
+
+    /// `status.custom` holds the entire custom set in one comma-separated value, so adding
+    /// or removing one is a read-modify-write of the catalogue bd reported.
+    func addCustomStatus(_ name: String, category: StatusCategory) async {
+        let updated = statusCatalog.custom + [BeadStatus(name: name, category: category)]
+        await writeCustomStatuses(updated)
+    }
+
+    func removeCustomStatus(_ name: String) async {
+        await writeCustomStatuses(statusCatalog.custom.filter { $0.name != name })
+    }
+
+    func setCustomStatusCategory(_ name: String, to category: StatusCategory) async {
+        let updated = statusCatalog.custom.map {
+            $0.name == name ? BeadStatus(name: $0.name, category: category) : $0
+        }
+        await writeCustomStatuses(updated)
+    }
+
+    /* Clearing the last status writes an empty value rather than unsetting the key:
+       `bd config unset status.custom` reports success and makes `config get` say "not set",
+       but `bd statuses` keeps returning the removed status. Setting "" clears both. */
+    private func writeCustomStatuses(_ statuses: [BeadStatus]) async {
+        await perform(["config", "set", "status.custom",
+                       statusCatalog.customConfigValue(replacing: statuses)])
+    }
+
+    func issueCount(usingStatus name: String) -> Int {
+        statusCounts[name] ?? 0
+    }
+
     // MARK: - Comments
 
     func comments(for id: String) async -> [Comment] {

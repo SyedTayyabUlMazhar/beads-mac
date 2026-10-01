@@ -21,6 +21,7 @@ struct ContentView: View {
 
     @AppStorage("beadsDetailTab") private var tab: DetailTab = .details
     @State private var showingCreate = false
+    @State private var showingStatuses = false
     @State private var createParent: String?
 
     var body: some View {
@@ -53,6 +54,9 @@ struct ContentView: View {
         .sheet(isPresented: $showingCreate) {
             CreateIssueSheet(store: store, parent: createParent)
         }
+        .sheet(isPresented: $showingStatuses) {
+            ManageStatusesSheet(store: store)
+        }
         .overlay(alignment: .top) { errorBanner }
         .task(id: store.selectedID) {
             if tab == .details, store.selectedID == nil { tab = .details }
@@ -83,6 +87,7 @@ struct ContentView: View {
 
             Menu {
                 Button("Choose Workspace…") { model.pickWorkspace() }
+                Button("Manage Statuses…") { showingStatuses = true }
                 Divider()
                 Text(store.workspace.path)
             } label: { Label("Workspace", systemImage: "folder") }

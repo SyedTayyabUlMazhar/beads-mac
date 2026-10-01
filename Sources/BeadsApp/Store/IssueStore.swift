@@ -35,6 +35,7 @@ final class IssueStore {
     private(set) var allStatuses: [String] = []
     private(set) var allTypes: [String] = []
     private(set) var allAssignees: [String] = []
+    private(set) var statusCatalog = StatusCatalog()
     private(set) var statusCounts: [String: Int] = [:]
     private(set) var typeCounts: [String: Int] = [:]
     private(set) var priorityCounts: [Int: Int] = [:]
@@ -85,6 +86,7 @@ final class IssueStore {
         do {
             let data = try await cli.run(["list", "--all", "--json", "--limit", "0", "--no-pager"])
             let decoded: [Issue] = try await Self.decode(data)
+            statusCatalog = (try? await cli.runJSON(StatusCatalog.self, ["statuses"])) ?? statusCatalog
             apply(decoded)
             errorMessage = nil
         } catch {
@@ -143,7 +145,6 @@ final class IssueStore {
             }
         }
 
-        let order = ["open", "in_progress", "blocked", "ai_verified", "deferred", "pinned", "closed"]
         childrenOf = children
         blockersOf = blockers
         blockingOf = blocking
@@ -151,9 +152,10 @@ final class IssueStore {
         statusCounts = statuses
         typeCounts = types
         priorityCounts = priorities
-        allStatuses = statuses.keys.sorted { a, b in
-            (order.firstIndex(of: a) ?? 99, a) < (order.firstIndex(of: b) ?? 99, b)
-        }
+        /* bd's own list first, then anything an issue still uses that bd no longer defines,
+           so removing a status never hides the issues left behind in it. */
+        let known = statusCatalog.allNames
+        allStatuses = known + statuses.keys.filter { !known.contains($0) }.sorted()
         allTypes = types.keys.sorted()
         allAssignees = assignees.sorted()
     }
