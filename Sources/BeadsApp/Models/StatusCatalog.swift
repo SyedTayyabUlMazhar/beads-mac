@@ -52,6 +52,16 @@ struct StatusCatalog: Decodable {
         case custom = "custom_statuses"
     }
 
+    init() {}
+
+    /* bd omits custom_statuses entirely when there are none, and the synthesised decoder
+       would reject that rather than use the empty default. */
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        builtIn = try c.decodeIfPresent([BeadStatus].self, forKey: .builtIn) ?? []
+        custom = try c.decodeIfPresent([BeadStatus].self, forKey: .custom) ?? []
+    }
+
     var allNames: [String] { builtIn.map(\.name) + custom.map(\.name) }
 
     func category(of name: String) -> StatusCategory? {
@@ -59,6 +69,27 @@ struct StatusCatalog: Decodable {
     }
 
     func isCustom(_ name: String) -> Bool { custom.contains { $0.name == name } }
+
+    /// Left-to-right order for board columns: workflow order by category (to do, in flight,
+    /// done, then parked), bd's own order within a category. A status bd no longer defines
+    /// has no category, so it goes with the in-flight ones rather than being lost at an end.
+    func boardOrder(_ names: [String]) -> [String] {
+        func rank(_ name: String) -> Double {
+            switch category(of: name) {
+            case .active: 0
+            case .wip: 1
+            case nil: 1.5
+            case .done: 2
+            case .frozen: 3
+            }
+        }
+        return names.enumerated()
+            .sorted { a, b in
+                let (ra, rb) = (rank(a.element), rank(b.element))
+                return ra == rb ? a.offset < b.offset : ra < rb
+            }
+            .map(\.element)
+    }
 
     /// The exact `status.custom` value bd expects: comma-separated `name:category` pairs.
     func customConfigValue(replacing replacement: [BeadStatus]) -> String {

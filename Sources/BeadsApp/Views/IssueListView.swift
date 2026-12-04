@@ -12,43 +12,48 @@ import SwiftUI
 struct IssueListView: View {
     @Bindable var store: IssueStore
     @State private var confirmingDelete: Issue?
-    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            searchField
-            sortBar
+            IssueSearchField(store: store)
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
+            HStack(spacing: 8) {
+                SortControls(store: store)
+                Spacer()
+                Text("\(store.visible.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             Divider()
             List(selection: $store.selectedID) {
                 ForEach(store.visible) { issue in
                     IssueRow(issue: issue, isReady: store.isReady(issue))
                         .tag(issue.id)
-                        .contextMenu { contextMenu(for: issue) }
+                        .contextMenu {
+                            IssueActionsMenu(store: store, issue: issue) { confirmingDelete = $0 }
+                        }
                 }
             }
             .listStyle(.inset)
         }
-        .onChange(of: store.searchFocusRequest) { _, _ in searchFocused = true }
-        .confirmationDialog(
-            "Delete \(confirmingDelete?.id ?? "")?",
-            isPresented: Binding(get: { confirmingDelete != nil },
-                                 set: { if !$0 { confirmingDelete = nil } }),
-            presenting: confirmingDelete
-        ) { issue in
-            Button("Delete permanently", role: .destructive) {
-                Task { await store.delete(issue.id) }
-            }
-        } message: { issue in
-            Text("\(issue.title)\n\nThis removes the issue and its links from the database. It cannot be undone.")
-        }
+        .confirmingDeletion(of: $confirmingDelete, in: store)
     }
+}
 
-    private var searchField: some View {
+/// Search over the store's issues, focused by ⌘F wherever it is on screen.
+struct IssueSearchField: View {
+    @Bindable var store: IssueStore
+    @FocusState private var focused: Bool
+
+    var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.caption)
             TextField("Search id, title, description, notes", text: $store.search)
                 .textFieldStyle(.plain)
-                .focused($searchFocused)
+                .focused($focused)
             if !store.search.isEmpty {
                 Button { store.search = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
@@ -58,62 +63,26 @@ struct IssueListView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
+        .onChange(of: store.searchFocusRequest) { _, _ in focused = true }
     }
+}
 
-    private var sortBar: some View {
-        HStack(spacing: 8) {
-            Picker("Sort", selection: $store.sort) {
-                ForEach(SortField.allCases) { Text($0.label).tag($0) }
-            }
-            .labelsHidden()
-            .frame(width: 110)
+struct SortControls: View {
+    @Bindable var store: IssueStore
 
-            Button {
-                store.ascending.toggle()
-            } label: {
-                Image(systemName: store.ascending ? "arrow.up" : "arrow.down")
-            }
-            .help(store.ascending ? "Ascending" : "Descending")
+    var body: some View {
+        Picker("Sort", selection: $store.sort) {
+            ForEach(SortField.allCases) { Text($0.label).tag($0) }
+        }
+        .labelsHidden()
+        .frame(width: 110)
 
-            Spacer()
-            Text("\(store.visible.count)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+        Button {
+            store.ascending.toggle()
+        } label: {
+            Image(systemName: store.ascending ? "arrow.up" : "arrow.down")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-    }
-
-    @ViewBuilder
-    private func contextMenu(for issue: Issue) -> some View {
-        Menu("Status") {
-            ForEach(store.allStatuses, id: \.self) { status in
-                Button(Theme.statusLabel(status)) {
-                    Task { await store.setStatus(issue.id, status) }
-                }
-            }
-        }
-        Menu("Priority") {
-            ForEach(Priority.allCases) { priority in
-                Button("\(priority.short) · \(priority.label)") {
-                    Task { await store.setPriority(issue.id, priority.rawValue) }
-                }
-            }
-        }
-        Divider()
-        if issue.isClosed {
-            Button("Reopen") { Task { await store.reopen(issue.id, reason: "") } }
-        } else {
-            Button("Close") { Task { await store.close(issue.id, reason: "") } }
-        }
-        Button("Copy ID") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(issue.id, forType: .string)
-        }
-        Divider()
-        Button("Delete…", role: .destructive) { confirmingDelete = issue }
+        .help(store.ascending ? "Ascending" : "Descending")
     }
 }
 

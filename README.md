@@ -39,6 +39,9 @@ exactly where it is and keeps working with every other beads tool.
   assignee; close and reopen with a reason; append notes; read and write comments.
 - **Create issues**, standalone or as a child of the selected one.
 - **Link and unlink dependencies** — blocks, parent/child, related, tracks, discovered-from.
+- **Board** — a column per status, in workflow order (to do, in flight, done, parked), with
+  drag and drop between columns to change status. The sidebar filters apply, status filters
+  pick the columns, and clicking a card opens it in an inspector.
 - **Visual dependency graph** with pan, zoom and click-to-select, scoped to the neighbourhood of
   the selected issue, everything linked, or your current filter.
 - **Custom statuses** — create, recategorise and remove your own statuses from the app.

@@ -135,6 +135,23 @@ extension IssueStore {
         await mutate([id], optimistic: { $0.status = "open" }, command: command)
     }
 
+    /// Moves an issue to a status, as dropping a card on a board column does. Closing and
+    /// reopening to open go through bd's own commands, as they do everywhere else in the app.
+    /// Any other move, including out of closed, is a plain status update, which also clears
+    /// closed_at.
+    func move(_ id: String, to status: String) async {
+        guard let issue = byID[id], issue.status != status else { return }
+        let command: [String]
+        if status == "closed" {
+            command = ["close", id]
+        } else if issue.isClosed, status == "open" {
+            command = ["reopen", id]
+        } else {
+            command = ["update", id, "--status", status]
+        }
+        await mutate([id], optimistic: { $0.status = status }, command: command)
+    }
+
     // MARK: - Structure
 
     func create(_ draft: NewIssueDraft) async -> String? {

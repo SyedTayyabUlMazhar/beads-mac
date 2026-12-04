@@ -12,6 +12,7 @@ import SwiftUI
 enum DetailTab: String, CaseIterable, Identifiable {
     case details = "Details"
     case graph = "Graph"
+    case board = "Board"
     var id: String { rawValue }
 }
 
@@ -20,34 +21,43 @@ struct ContentView: View {
     let model: AppModel
 
     @AppStorage("beadsDetailTab") private var tab: DetailTab = .details
+    @AppStorage("beadsBoardInspector") private var showingInspector = false
     @State private var showingCreate = false
     @State private var showingStatuses = false
     @State private var createParent: String?
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(store: store)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 290)
-        } content: {
-            IssueListView(store: store)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 620)
-        } detail: {
-            Group {
-                switch tab {
-                case .details:
-                    if let issue = store.selected {
-                        IssueDetailView(store: store, issue: issue,
-                                        addChild: { createParent = $0; showingCreate = true })
-                    } else {
-                        ContentUnavailableView("No issue selected",
-                                               systemImage: "square.dashed",
-                                               description: Text("Pick an issue from the list."))
+        Group {
+            /* The board needs the width the issue list would take, so it drops that
+               column and shows the selected issue in an inspector instead. */
+            if tab == .board {
+                NavigationSplitView {
+                    sidebar
+                } detail: {
+                    BoardView(store: store, open: { showingInspector = true })
+                        .toolbar { toolbarContent }
+                        .inspector(isPresented: $showingInspector) {
+                            selectedIssue(emptyHint: "Click a card on the board.")
+                                .inspectorColumnWidth(min: 400, ideal: 480, max: 720)
+                        }
+                }
+            } else {
+                NavigationSplitView {
+                    sidebar
+                } content: {
+                    IssueListView(store: store)
+                        .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 620)
+                } detail: {
+                    Group {
+                        if tab == .graph {
+                            GraphView(store: store)
+                        } else {
+                            selectedIssue(emptyHint: "Pick an issue from the list.")
+                        }
                     }
-                case .graph:
-                    GraphView(store: store)
+                    .toolbar { toolbarContent }
                 }
             }
-            .toolbar { toolbarContent }
         }
         .navigationTitle(store.workspace.lastPathComponent)
         .navigationSubtitle("\(store.visible.count) of \(store.issues.count) issues")
@@ -58,8 +68,22 @@ struct ContentView: View {
             ManageStatusesSheet(store: store)
         }
         .overlay(alignment: .top) { errorBanner }
-        .task(id: store.selectedID) {
-            if tab == .details, store.selectedID == nil { tab = .details }
+    }
+
+    private var sidebar: some View {
+        SidebarView(store: store)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 290)
+    }
+
+    @ViewBuilder
+    private func selectedIssue(emptyHint: String) -> some View {
+        if let issue = store.selected {
+            IssueDetailView(store: store, issue: issue,
+                            addChild: { createParent = $0; showingCreate = true })
+        } else {
+            ContentUnavailableView("No issue selected",
+                                   systemImage: "square.dashed",
+                                   description: Text(emptyHint))
         }
     }
 
@@ -70,7 +94,16 @@ struct ContentView: View {
                 ForEach(DetailTab.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            .frame(width: 170)
+            .frame(width: 240)
+        }
+        if tab == .board {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showingInspector.toggle() } label: {
+                    Label("Inspector", systemImage: "sidebar.trailing")
+                }
+                .help(showingInspector ? "Hide the issue inspector" : "Show the issue inspector")
+                .keyboardShortcut("i", modifiers: [.command, .option])
+            }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if store.isLoading || store.isBusy {

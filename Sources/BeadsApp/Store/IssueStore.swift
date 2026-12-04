@@ -41,6 +41,8 @@ final class IssueStore {
     private(set) var priorityCounts: [Int: Int] = [:]
 
     private(set) var visible: [Issue] = []
+    /// `visible` before the status filters and "Hide closed" are applied, in the same order.
+    private(set) var boardVisible: [Issue] = []
     private(set) var isLoading = false
     private(set) var isBusy = false
     var errorMessage: String?
@@ -172,9 +174,9 @@ final class IssueStore {
         let needle = search.trimmingCharacters(in: .whitespaces).lowercased()
         let terms = needle.split(separator: " ").map(String.init)
 
+        /* Status is left out here: the board's columns are the status dimension, so it
+           shows every status and applies the status filters per column instead. */
         var result = issues.filter { issue in
-            if hideClosed, issue.isClosed, !statusFilter.contains(issue.status) { return false }
-            if !statusFilter.isEmpty, !statusFilter.contains(issue.status) { return false }
             if !typeFilter.isEmpty, !typeFilter.contains(issue.issueType) { return false }
             if !priorityFilter.isEmpty, !priorityFilter.contains(issue.priority) { return false }
             if let assigneeFilter, issue.assignee != assigneeFilter { return false }
@@ -200,8 +202,18 @@ final class IssueStore {
             }
             return asc ? ordered : !ordered
         }
-        visible = result
+        boardVisible = result
+        visible = result.filter(passesStatusFilters)
     }
+
+    /// Whether the list shows an issue in this status. The board asks the same question per
+    /// column, so that a closed column honours "Hide closed" exactly as the list does.
+    func showsStatus(_ status: String) -> Bool {
+        if !statusFilter.isEmpty { return statusFilter.contains(status) }
+        return !(hideClosed && status == "closed")
+    }
+
+    private func passesStatusFilters(_ issue: Issue) -> Bool { showsStatus(issue.status) }
 
     // MARK: - Shared plumbing for the mutations extension
 
