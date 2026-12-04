@@ -232,7 +232,7 @@ struct IssueDetailView: View {
                             Text(date.relativeShort).font(.caption2).foregroundStyle(.secondary)
                         }
                     }
-                    Text(comment.text).font(.callout).textSelection(.enabled)
+                    MarkdownText(source: comment.text)
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -289,10 +289,7 @@ private struct TextBlock: View {
         if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(text)
-                    .font(.callout)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                MarkdownText(source: text)
             }
         }
     }
